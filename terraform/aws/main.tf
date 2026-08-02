@@ -8,7 +8,7 @@ resource "aws_vpc" "analytics_vpc" {
   tags = merge(var.tags, {
     Name = "${var.prefix}-vpc"
   })
-}
+} 
 
 ############################################
 # Subnet 1 — where the analytics server lives
@@ -59,7 +59,7 @@ resource "aws_vpn_gateway" "vitual_private_gw" {
 ############################################
 # This resource doesn't "build" anything physical. It is just a configuration file, tells AWS: "The router you are connecting to is Azure, here is its IP and ASN."
 resource "aws_customer_gateway" "cgw" {
-  bgp_asn    = "65515" # Azure's ASN
+  bgp_asn    = var.azure_bgp_asn # Azure's ASN
   ip_address = var.azure_public_ip #enter the public IP of the Azure VPN Gateway here, which is created in the Azure Terraform code. This is how AWS knows where to send the encrypted packets.
   type       = "ipsec.1"
   tags = merge(var.tags, {
@@ -79,6 +79,13 @@ resource "aws_vpn_connection" "az_aws_vpn" {
   customer_gateway_id = aws_customer_gateway.cgw.id //link to the CGW - azure
   type                = "ipsec.1"
   static_routes_only  = false # Setting to false forces dynamic routing (BGP)
+  //Azure-supported APIPA range ($169.254.21.0$ to $169.254.22.255$).
+  tunnel1_inside_cidr = "169.254.21.0/30"
+  tunnel2_inside_cidr = "169.254.22.0/30"
+  # Manually set the keys so they match Azure
+  tunnel1_preshared_key = "AuroraHotelsSuperSecretKey_123"
+  tunnel2_preshared_key = "AuroraHotelsSuperSecretKey_123"
+  
   tags = merge(var.tags, {
       Name = "${var.prefix}-vpn-connection-vgw-cgw"
     })
